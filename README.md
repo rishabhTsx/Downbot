@@ -4,7 +4,7 @@
 
 Downbot is a full-stack, agentic AI chat application that combines real-time streaming, persistent conversations, web search, and user-specific memory in a minimal, responsive interface.
 
-[Live Demo](https://downbot-iota.vercel.app/) · [GitHub Repository](https://github.com/rishabhTsx/Downbot)
+[Live Demo](https://downbot-iota.vercel.app/)
 
 ## Features
 
