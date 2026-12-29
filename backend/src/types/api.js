@@ -4,6 +4,6 @@
  */
 /**
  * @typedef {{field: string, message: string}} ApiFieldError
- * @typedef {{success: false, message: string, errors: ApiFieldError[], stack?: string}} ApiError
+ * @typedef {{success: false, message: string, errors: ApiFieldError[]}} ApiError
  */
 export {};

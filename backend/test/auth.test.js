@@ -102,7 +102,9 @@ test('login and me return only public user data; all invalid credentials look id
 });
 
 test('protected profile rejects absent, forged, expired, and wrong-purpose tokens', async () => {
-  await request(app).get(`${path}/me`).expect(401);
+  await request(app).get(`${path}/me`).expect(401, {
+    success: false, message: 'Authentication required', errors: [],
+  });
   await request(app).get(`${path}/me`).auth('invalid', { type: 'bearer' }).expect(401);
   const registered = await request(app).post(`${path}/register`).send(credentials()).expect(201);
   const refreshToken = cookie(registered).split('=')[1];

@@ -145,7 +145,7 @@ Missing bearer token: `401`:
 Unknown routes return `404`; malformed JSON `400`; bodies over 16 KB `413`;
 excess failed credential attempts `429`. All failures include `errors`, even if
 empty. Unknown failures are logged and return `500` / `"Internal server error"`.
-Only non-production failure responses include `stack`.
+The error handler omits stack traces from responses in every environment.
 
 Controllers own authentication decisions. Only the DAO imports the user model.
 `services/` stays empty until third-party integrations are introduced.

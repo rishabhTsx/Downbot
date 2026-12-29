@@ -1,4 +1,3 @@
-import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
 /**
@@ -35,6 +34,5 @@ export function errorHandler(error, _req, res, _next) {
   }
   /** @type {import('../types/api.js').ApiError} */
   const body = { success: false, message, errors };
-  if (env.nodeEnv !== 'production') body.stack = error.stack;
   res.status(status).json(body);
 }
