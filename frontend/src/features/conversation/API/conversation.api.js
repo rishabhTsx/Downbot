@@ -102,7 +102,7 @@ export function createConversationApi({ getAccessToken, refresh, onExpired, fetc
 
   return {
     async list() {
-      const { data } = await (await request('/')).json();
+      const { data } = await (await request('')).json();
       return data.conversations.map(normalizeConversation);
     },
     async messages(conversationId) {
@@ -117,7 +117,7 @@ export function createConversationApi({ getAccessToken, refresh, onExpired, fetc
     async send({ content, conversationId, signal, onConversation, onToken }) {
       const body = { content };
       if (conversationId) body.conversation = conversationId;
-      const response = await request('/', {
+      const response = await request('', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify(body),

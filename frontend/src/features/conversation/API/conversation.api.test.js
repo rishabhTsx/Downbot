@@ -25,7 +25,9 @@ describe('conversation API', () => {
     await api.send({ content: 'hey', conversationId: null, onConversation, onToken: (t) => tokens.push(t) });
     expect(onConversation).toHaveBeenCalledWith({ id: 'c1', title: 'Hi' });
     expect(tokens).toEqual(['Hel', 'lo']);
-    const [, init] = fetchImpl.mock.calls[0];
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('/api/v1/conversation');
+    expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ content: 'hey' });
     expect(init.headers.Authorization).toBe('Bearer t');
   });
@@ -38,6 +40,7 @@ describe('conversation API', () => {
       : json(401, { success: false, message: 'Invalid or expired token' })));
     const api = createConversationApi({ getAccessToken: () => token, refresh, onExpired: vi.fn(), fetchImpl });
     expect(await api.list()).toEqual([{ id: 'c1', title: 'First', createdAt: '2026-01-01' }]);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(['/api/v1/conversation', '/api/v1/conversation']);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
