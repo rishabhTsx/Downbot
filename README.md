@@ -1,136 +1,228 @@
+![Downbot banner](./media/thumb.png)
+
 # Downbot
 
-A calm, authentication-only starting point for a future multi-model AI chat app.
-Includes registration, login, rotating sessions, a protected account page, and logout.
-No chat, OAuth, email verification, or password-reset functionality is implemented.
+Downbot is a full-stack, agentic AI chat application that combines real-time streaming, persistent conversations, web search, and user-specific memory in a minimal, responsive interface.
 
-## Run locally
+[Live Demo](https://downbot-iota.vercel.app/) · [GitHub Repository](https://github.com/rishabhTsx/Downbot)
 
-Requirements: Node.js **22.22+** and MongoDB. The backend itself uses plain JavaScript
-ES modules; the Node minimum accommodates the frontend tooling.
+## Features
 
-```sh
-npm install
-cp backend/.env.example backend/.env
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-# Run the command twice. Put different values in ACCESS_TOKEN_SECRET and
-# REFRESH_TOKEN_SECRET in backend/.env. Start MongoDB and set MONGODB_URI.
-npm run dev
-```
+- **AI chat with streaming responses** — responses arrive incrementally through Server-Sent Events (SSE), with a live thinking indicator and Markdown rendering.
+- **Agentic tool calling** — a LangChain agent uses tools when needed, including Tavily web search through the Model Context Protocol (MCP).
+- **Persistent user memory** — custom memory tools retrieve and update user-specific context in MongoDB across conversations and sessions.
+- **Context-aware conversations** — previous user and assistant messages are supplied to the agent when continuing a conversation.
+- **Automatic chat titles** — a dedicated Groq model generates concise, structured titles from the first message using Zod validation.
+- **Conversation history** — create new chats, revisit saved conversations, and load messages on demand from the history sidebar.
+- **Authentication and session management** — email/password registration, login, account profile, logout, protected routes, and automatic access-token refresh.
+- **Responsive interface** — mobile-friendly navigation, an auto-resizing message composer, keyboard shortcuts, system-aware light/dark themes, and GitHub-flavored Markdown for code blocks, tables, and links.
+- **Frontend performance** — optimistic user messages, cached conversation messages, deduplicated requests, memoized components, and isolated rendering of the in-flight response to avoid re-rendering the entire thread for every token.
 
-Open **http://127.0.0.1:5173**. The API listens on port **5001** (avoiding macOS AirPlay's port 5000). Keep the same
-hostname while testing; switching between localhost and 127.0.0.1 changes cookies.
-Do not commit `.env` or use the same signing secret for both token types.
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Tailwind CSS v4, React Router, Lucide React |
+| State management | Redux Toolkit, Redux Thunk, React Redux |
+| API and streaming | Axios (authentication), Fetch API, Server-Sent Events |
+| Backend | Node.js, Express.js, JavaScript ES modules |
+| Database | MongoDB, Mongoose |
+| AI orchestration | LangChain `createAgent`, Zod, MCP adapters |
+| AI models | Cohere Command A+ (`command-a-plus-05-2026`) via the OpenAI-compatible API; Groq Qwen (`qwen/qwen3.8-27b`) for titles |
+| Agent tools | Tavily MCP, custom MongoDB-backed memory tools |
+| Authentication | JWT access/refresh tokens, bcrypt, HTTP-only cookies |
+| Testing | Node.js test runner, Supertest, MongoDB Memory Server, Vitest, React Testing Library |
+| Deployment | Vercel (frontend), Render (backend) |
 
 ## Architecture
 
-```text
-backend/src/
-  routes/ -> controller/ -> DAO/ -> models/
-  config/       environment validation and database connection
-  middleware/   authentication, validation, centralized failures
-  validators/   express-validator rules
-  utils/        JWT, response helpers, AppError
-  types/        shared JavaScript JSDoc domain/response contracts
-  services/     reserved for future third-party integrations
+Downbot is an npm-workspaces monorepo with a feature-based frontend and a layered REST API. The AI agent runs on the server; model credentials and tool configuration never need to be sent to the browser.
 
-frontend/src/
-  app/          application routing and Redux store
-  features/auth/
-    API/        Axios requests and single-flight refresh/retry
-    State/      Redux Toolkit auth slice
-    Hooks/      form state, validation, API orchestration, session lifecycle
-    UI/         pages and presentational components
+```mermaid
+flowchart TD
+    UI[React UI] --> Hooks[Hooks and Redux Toolkit]
+    Hooks --> API[API clients: Axios and Fetch]
+    API -->|HTTP requests| Proxy[Same-origin API proxy]
+    Proxy --> Express[Express routes and middleware]
+    Express --> Controller[Controllers]
+    Controller --> DAO[Data access objects]
+    DAO --> DB[(MongoDB)]
+    Controller -->|New chat| Title[Groq title generation]
+    Controller --> Agent[LangChain agent]
+    Agent --> Model[Cohere chat model]
+    Agent -->|MCP| Tavily[Tavily search tools]
+    Agent --> Memory[User memory tools]
+    Memory --> DAO
+    Controller -->|SSE response| API
 ```
 
-Future features should each own these same four frontend layers. UI components
-never call Axios or dispatch Redux actions directly. Hooks connect API and State.
-The API layer receives session callbacks rather than importing the store.
+### Project structure
 
-The backend follows the `backend-boilerplate` skill, deliberately adapted to
-**JavaScript**: `.js` files, JSDoc contracts, and Node's native watch mode replace
-TypeScript, declaration files, compilation, and `tsx`. No application service layer.
+```text
+Downbot/
+├── backend/
+│   ├── src/
+│   │   ├── config/       # Environment validation and database connection
+│   │   ├── routes/       # Auth and conversation endpoints
+│   │   ├── controller/   # HTTP handlers and agent orchestration
+│   │   ├── DAO/          # User, conversation, message and context access
+│   │   ├── models/       # Mongoose schemas
+│   │   ├── services/ai/  # Chat model, title generation and memory tools
+│   │   ├── middleware/   # Authentication, validation and error handling
+│   │   ├── validators/   # Request validation rules
+│   │   ├── types/        # JSDoc domain and response contracts
+│   │   └── utils/        # JWT and API response utilities
+│   └── test/            # Backend tests
+├── frontend/
+│   └── src/
+│       ├── app/         # Router and Redux store
+│       ├── features/
+│       │   ├── auth/    # Authentication and session lifecycle
+│       │   └── conversation/ # Chat, history and streaming
+│       │       ├── API/   # HTTP and SSE clients
+│       │       ├── State/ # Redux slice and selectors
+│       │       ├── Hooks/ # Request and state orchestration
+│       │       └── UI/    # Pages and components
+│       └── styles.css   # Tailwind theme and responsive styling
+├── media/               # Project banner
+├── package.json         # Workspace scripts
+└── vercel.json          # Frontend deployment and API rewrites
+```
 
-## Proxy, cookies, and sessions
+Both frontend features follow the `API / State / Hooks / UI` structure. Hooks coordinate requests and Redux actions, while UI components consume selectors and render state. On the backend, controllers coordinate DAOs and AI integrations, separating request handling from persistence.
 
-All browser requests use relative `/api/v1/auth` URLs. Vite forwards `/api`:
+### AI message lifecycle
 
-```js
-server: {
-  proxy: {
-    '/api': { target: 'http://127.0.0.1:5001', changeOrigin: true }
-  }
+1. The authenticated client sends a message to the conversation API, optionally including an existing conversation ID.
+2. The server generates a title for a new chat, or verifies ownership of an existing chat.
+3. Previous messages are loaded from MongoDB and the new user message is saved.
+4. The LangChain agent receives the conversation history. It can call Tavily MCP tools for web search and custom tools to retrieve or update persistent user context.
+5. The server sends the conversation ID and title, followed by incremental AI message chunks over SSE.
+6. The frontend consumes the stream, updates the active reply in Redux, and commits the finished reply to the conversation. The server persists the assistant response in MongoDB.
+
+### Data model
+
+| Collection | Purpose |
+| --- | --- |
+| Users | Account identity, hashed password and refresh session |
+| Conversations | User-owned chat metadata and generated titles |
+| Messages | User and assistant message content associated with a conversation |
+| Contexts | Persistent user-specific context accessible through memory tools |
+
+## API Overview
+
+All endpoints use the `/api/v1` prefix. Conversation endpoints require a valid bearer access token.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/auth/register` | Create an account and establish a session |
+| POST | `/auth/login` | Authenticate and establish a session |
+| POST | `/auth/refresh` | Rotate the refresh token and obtain a new access token |
+| POST | `/auth/logout` | Revoke the refresh session and clear its cookie |
+| GET | `/auth/me` | Retrieve the authenticated user's profile |
+| POST | `/conversation` | Create or continue a conversation and stream the AI response |
+| GET | `/conversation` | Retrieve the current user's conversations |
+| GET | `/conversation/messages/:conversationId` | Retrieve messages for an owned conversation |
+
+Example conversation request (omit `conversation` to start a new chat):
+
+```json
+{
+  "content": "Explain how server-sent events work."
 }
 ```
 
-There is **no CORS dependency or middleware**. If the backend port changes, update
-the target in [frontend/vite.config.js](./frontend/vite.config.js).
+Example SSE response:
 
-- Access JWTs expire after 15 minutes and live only in Redux memory, not local or
-  session storage. Reload restores the session through the refresh cookie.
-- Refresh JWTs expire after seven days. The HTTP-only cookie uses `SameSite=Strict`,
-  path `/api/v1/auth`, and `Secure` in production.
-- One active refresh session per account. A new login replaces the previous one.
-- Rotation checks the stored token and uses an atomic compare-and-swap. Unique
-  JWT IDs prevent identical same-second tokens. Old cookies cannot be replayed.
-- Logout removes the stored refresh token and browser cookie. Already-issued
-  access tokens remain valid until their 15-minute expiry (stateless JWT behavior).
-- Concurrent refresh requests in one tab share a promise. Separate tabs/devices
-  do not coordinate rotations; a losing tab must sign in again.
-- Passwords use bcrypt with 10 rounds. Registration requires 8+ characters,
-  a letter, a number, and at most 72 UTF-8 bytes to avoid bcrypt truncation.
-- Failed login/registration attempts are rate limited to 30 per IP per 15 minutes.
-  The limiter is in-memory; use a shared store for multiple API instances.
-- Outages show actionable errors instead of silently appearing signed out.
+```text
+data: {"conversationId":"<conversation-id>","title":"How Server-Sent Events Work"}
 
-## Validation
+data: {"chunk":"Server-Sent Events allow a server to stream updates..."}
+```
 
-```sh
+See the [backend authentication API documentation](./backend/README.md) for detailed auth request and response examples.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js **22.22+** and npm
+- MongoDB (local instance or MongoDB Atlas)
+- Groq and Cohere API keys
+- A configured Tavily MCP server URL
+
+### 1. Install dependencies
+
+```bash
+git clone https://github.com/rishabhTsx/Downbot.git
+cd Downbot
+npm install
+```
+
+### 2. Configure the environment
+
+Copy `backend/.env.example` to `backend/.env` and populate the following variables:
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+MONGODB_URI=mongodb://127.0.0.1:27017/downbot
+GROQ_API_KEY=your_groq_api_key
+COHERE_API_KEY=your_cohere_api_key
+TAVILY_URL=your_tavily_mcp_server_url
+ACCESS_TOKEN_SECRET=your_access_token_secret
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+```
+
+Generate two different signing secrets (run twice):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Use distinct secrets of at least 32 characters. Never commit `.env` or expose API keys to the frontend.
+
+> The backend example defaults to port `5001`, but the current [Vite proxy](./frontend/vite.config.js) targets `127.0.0.1:3000`. Use `PORT=3000` as shown above, or update the proxy target to match your chosen backend port. The app discovers Tavily MCP tools during startup, so its URL must be configured and reachable.
+
+### 3. Start the application
+
+```bash
+npm run dev
+```
+
+Open **http://127.0.0.1:5173**. The workspace script starts both the frontend and backend. Use the same hostname throughout testing so session cookies work consistently.
+
+## Authentication and Security
+
+- Passwords are hashed with bcrypt (10 rounds); registration validates password length and complexity.
+- Access JWTs expire after 15 minutes. They are held in Redux memory rather than local or session storage.
+- Refresh JWTs expire after seven days and are stored in an HTTP-only, `SameSite=Strict` cookie scoped to `/api/v1/auth`, with `Secure` enabled in production.
+- Refresh-token rotation uses atomic comparison against the stored token, and concurrent refresh requests within a tab share one promise.
+- One active refresh session is supported per account; a new login replaces the previous refresh session. Logout revokes refresh access; issued access tokens remain valid until expiry.
+- Protected conversation endpoints verify the authenticated user's ownership before loading or continuing a conversation.
+- Failed login and registration requests are rate-limited to 30 attempts per IP per 15 minutes. The current limiter uses in-memory storage.
+- Raw HTML is not rendered in AI Markdown responses. Session cleanup also clears frontend conversation state.
+
+## Testing and Build
+
+```bash
 npm run lint
 npm test
 npm run build
 ```
 
-Backend tests launch an isolated MongoDB through `mongodb-memory-server`; the
-first run may download a MongoDB binary. An installed binary can be reused:
+The repository includes tests for authentication, session rotation, conversation/message persistence, API retry behavior, SSE parsing, protected routes, chat streaming, and Markdown rendering. Backend tests use `mongodb-memory-server`, which may download a MongoDB binary on first run. The auth integration tests import the application, so the current AI/MCP startup configuration may also need to be available when running them.
 
-```sh
-MONGOMS_SYSTEM_BINARY="$(command -v mongod)" npm test
-```
+## Deployment
 
-Tests cover the auth lifecycle, generic credential errors, validation, safe
-response shapes, cookie options, token replay/concurrency, session revocation,
-Axios retry behavior, route guards, and form failure states.
-There is no TypeScript compilation step; ESLint, integration tests, and Vite's
-production build validate the JavaScript implementation.
+The frontend is configured for Vercel and the backend for Render. [`vercel.json`](./vercel.json) builds `frontend/dist`, forwards `/api/*` requests to the deployed Express backend, and falls back to `index.html` for client-side routes.
 
-## Production
+For another deployment environment, serve the frontend over HTTPS, forward `/api/*` without stripping the prefix, and preserve streaming responses. Keep the frontend and API on the same public origin to preserve the cookie-based session flow. Configure `NODE_ENV=production`, the database connection, JWT secrets, and AI provider settings on the backend; run `npm start`. Configure trusted proxies explicitly for production rate limiting.
 
-`npm run build` creates `frontend/dist`. Serve it with an HTTPS reverse proxy that:
+## Current Scope
 
-1. Proxies `/api/*` to the Express API, without stripping the `/api` prefix.
-2. Serves the Vite output and falls back to `index.html` for frontend routes.
-3. Keeps the frontend and API on **the same origin**.
+The project is currently a text-based AI assistant with web search and persistent memory. The two configured models have distinct roles (chat and title generation); there is no user-facing model switcher. File uploads, explicit RAG document retrieval, OAuth, email verification, password reset, and conversation deletion are not implemented in the current codebase.
 
-Set `NODE_ENV=production` in the backend environment, provide MongoDB and two
-strong secrets, and run `npm start`. The API does not serve frontend static files,
-and Vite's development proxy is not a production server. The start script reads
-`backend/.env`; infrastructure-provided variables take precedence.
-Before deploying behind a proxy, configure Express `trust proxy` for the actual
-trusted proxy topology so IP rate limiting is correct; do not blindly trust all proxies.
+## Author
 
-## Design
-
-The [Google Stitch design](https://stitch.withgoogle.com/projects/11127232767386413252)
-provided the off-white canvas, sage editorial panel, forest-green controls,
-stacked-card artwork, and generous split layout. Registration and account views
-share that visual language. Tailwind CSS styles the implementation; fonts are
-self-hosted. AI model names on the account page describe the future direction,
-not available integrations.
-
-Light and dark themes follow the operating system's `prefers-color-scheme`
-setting automatically. All colors are semantic tokens in
-`frontend/src/styles.css`; the dark palette overrides those tokens in one media
-query, so components never hard-code colors.
-
-See [backend API documentation](./backend/README.md) for all request/response examples.
+**Rishabh Tripathi** — [Portfolio](https://rishabhtripathiportfolio.vercel.app/) · [GitHub](https://github.com/rishabhTsx) · [LinkedIn](https://www.linkedin.com/in/tripathi-rishabh/)
