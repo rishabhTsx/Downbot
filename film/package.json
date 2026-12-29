@@ -1,1 +1,0 @@
-{"name":"downbot-film","private":true,"type":"module","dependencies":{"@ffmpeg-installer/ffmpeg":"^1.1.0","@fontsource/inter":"^5.2.8","@fontsource/plus-jakarta-sans":"^5.2.8","@napi-rs/canvas":"^1.2.1"}}
