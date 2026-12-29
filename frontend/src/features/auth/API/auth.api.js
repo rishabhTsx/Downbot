@@ -16,7 +16,7 @@ export function getApiError(error) {
 }
 
 export function createAuthApi({ getAccessToken, onSession, onExpired }) {
-  const options = { baseURL: '/api/v1/auth', withCredentials: true, timeout: 15000 };
+  const options = { baseURL: '/api/v1/auth', withCredentials: true, timeout: 90000 };
   const client = axios.create(options);
   const protectedClient = axios.create(options);
   let refreshPromise = null;
